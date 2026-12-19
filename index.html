@@ -1,0 +1,569 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>Snail Studio</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #171c22;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+header {
+    background: #222c34;
+    padding: 18px 25px;
+    border-bottom: 2px solid #65c879;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+header h1 {
+    margin: 0;
+    color: #8ee69b;
+}
+
+main {
+    padding: 20px;
+    max-width: 1100px;
+    margin: auto;
+}
+
+.editor {
+    background: #222c34;
+    padding: 15px;
+    border-radius: 8px;
+}
+
+textarea {
+    width: 100%;
+    height: 350px;
+    background: #10151b;
+    color: #8ee69b;
+    border: 1px solid #46515a;
+    padding: 15px;
+    font-family: monospace;
+    font-size: 15px;
+    resize: vertical;
+    outline: none;
+    line-height: 1.6;
+}
+
+button, select {
+    background: #65c879;
+    color: #10151b;
+    border: none;
+    padding: 11px 18px;
+    margin: 8px 5px 0 0;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 5px;
+}
+
+button:hover {
+    background: #8ee69b;
+}
+
+select {
+    background: #35434c;
+    color: white;
+}
+
+#output {
+    background: #10151b;
+    border: 1px solid #46515a;
+    min-height: 130px;
+    padding: 15px;
+    font-family: monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.status {
+    color: #8ee69b;
+    font-size: 13px;
+}
+
+footer {
+    text-align: center;
+    color: #78838c;
+    padding: 30px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🐌 Snail Studio</h1>
+<span>Version 0.3</span>
+</header>
+
+<main>
+
+<h2>Welcome to Snail Studio!</h2>
+<p>Write code using the Snail programming language.</p>
+
+<div class="editor">
+
+<h3>Code Editor</h3>
+
+<select id="examples" onchange="loadExample()">
+<option value="">Choose an example</option>
+<option value="hello">Hello World</option>
+<option value="math">Math</option>
+<option value="if">IF and ELSE</option>
+<option value="loop">REPEAT Loop</option>
+<option value="game">Mini Coin Game</option>
+</select>
+
+<textarea id="code">PRINT "Hello World!"
+
+SET coins 10
+ADD 5 TO coins
+
+PRINT coins
+
+IF coins GREATER 10
+PRINT "You have enough coins!"
+ELSE
+PRINT "Keep collecting!"
+END</textarea>
+
+<br>
+
+<button onclick="runSnail()">RUN SNAIL ▶</button>
+<button onclick="clearOutput()">CLEAR OUTPUT</button>
+<button onclick="resetCode()">RESET CODE</button>
+
+</div>
+
+<h3>Program Output</h3>
+
+<div id="output">Your program output will appear here...</div>
+
+<p class="status" id="status">Ready to run.</p>
+
+<h3>Snail Commands</h3>
+
+<p><b>Variables</b></p>
+<code>SET coins 10</code>
+
+<p><b>Printing</b></p>
+<code>PRINT "Hello"</code>
+
+<p><b>Mathematics</b></p>
+<code>ADD 5 TO coins</code><br>
+<code>SUBTRACT 2 FROM coins</code><br>
+<code>MULTIPLY coins BY 2</code><br>
+<code>DIVIDE coins BY 2</code>
+
+<p><b>Decisions</b></p>
+<code>IF coins GREATER 5</code><br>
+<code>ELSE</code><br>
+<code>END</code>
+
+<p><b>Loops</b></p>
+<code>REPEAT 5 TIMES</code><br>
+<code>END</code>
+
+</main>
+
+<footer>
+Snail Studio | Made with JavaScript
+</footer>
+
+<script>
+
+// SNAIL INTERPRETER
+
+function runSnail() {
+
+const lines = document.getElementById("code").value.split("\n");
+const variables = {};
+const output = [];
+
+let position = 0;
+let steps = 0;
+
+function error(message, line) {
+throw new Error("Line " + (line + 1) + ": " + message);
+}
+
+function getValue(value, line) {
+
+value = value.trim();
+
+if (
+(value.startsWith('"') && value.endsWith('"')) ||
+(value.startsWith("'") && value.endsWith("'"))
+) {
+return value.slice(1, -1);
+}
+
+if (value === "TRUE") return true;
+if (value === "FALSE") return false;
+
+if (value !== "" && !isNaN(value)) {
+return Number(value);
+}
+
+if (value in variables) {
+return variables[value];
+}
+
+error("Unknown value: " + value, line);
+}
+
+function checkCondition(condition, line) {
+
+const operators = [
+[" GREATER ", ">"],
+[" LESS ", "<"],
+[" NOT ", "!="],
+[" IS ", "=="]
+];
+
+for (let [word, operator] of operators) {
+
+const index = condition.indexOf(word);
+
+if (index === -1) continue;
+
+const left = getValue(condition.slice(0, index), line);
+const right = getValue(condition.slice(index + word.length), line);
+
+if (operator === ">") return left > right;
+if (operator === "<") return left < right;
+if (operator === "!=") return left !== right;
+if (operator === "==") return left === right;
+}
+
+error("Invalid condition: " + condition, line);
+}
+
+function parseBlock() {
+
+const commands = [];
+
+while (position < lines.length) {
+
+const lineNumber = position;
+const line = lines[position].trim();
+
+position++;
+
+if (line === "" || line.startsWith("#")) continue;
+
+if (line === "ELSE" || line === "END") {
+position--;
+return commands;
+}
+
+if (line.startsWith("IF ")) {
+
+const condition = line.slice(3);
+const trueCommands = parseBlock();
+
+let falseCommands = [];
+
+if (position < lines.length && lines[position].trim() === "ELSE") {
+position++;
+falseCommands = parseBlock();
+}
+
+if (position >= lines.length || lines[position].trim() !== "END") {
+error("Missing END for IF", lineNumber);
+}
+
+position++;
+
+commands.push({
+type: "IF",
+condition,
+trueCommands,
+falseCommands,
+line: lineNumber
+});
+
+continue;
+}
+
+if (line.startsWith("REPEAT ")) {
+
+const match = line.match(/^REPEAT (.+) TIMES$/);
+
+if (!match) error("Invalid REPEAT command", lineNumber);
+
+const loopCommands = parseBlock();
+
+if (position >= lines.length || lines[position].trim() !== "END") {
+error("Missing END for REPEAT", lineNumber);
+}
+
+position++;
+
+commands.push({
+type: "REPEAT",
+count: match[1],
+commands: loopCommands,
+line: lineNumber
+});
+
+continue;
+}
+
+commands.push({
+type: "COMMAND",
+code: line,
+line: lineNumber
+});
+
+}
+
+return commands;
+}
+
+function execute(commands) {
+
+for (const command of commands) {
+
+steps++;
+
+if (steps > 100000) {
+error("Execution limit reached", command.line);
+}
+
+if (command.type === "IF") {
+
+const result = checkCondition(command.condition, command.line);
+
+execute(result ? command.trueCommands : command.falseCommands);
+
+continue;
+}
+
+if (command.type === "REPEAT") {
+
+const count = getValue(command.count, command.line);
+
+if (
+typeof count !== "number" ||
+!Number.isInteger(count) ||
+count < 0 ||
+count > 10000
+) {
+error("Invalid REPEAT count", command.line);
+}
+
+for (let i = 0; i < count; i++) {
+execute(command.commands);
+}
+
+continue;
+}
+
+const line = command.code;
+const lineNumber = command.line;
+
+if (line.startsWith("PRINT ")) {
+
+output.push(String(getValue(line.slice(6), lineNumber)));
+
+}
+
+else if (line.startsWith("SET ")) {
+
+const match = line.match(/^SET ([a-zA-Z_]\w*) (.+)$/);
+
+if (!match) error("Use SET name value", lineNumber);
+
+variables[match[1]] = getValue(match[2], lineNumber);
+
+}
+
+else if (line.startsWith("ADD ")) {
+
+const match = line.match(/^ADD (.+) TO ([a-zA-Z_]\w*)$/);
+
+if (!match) error("Invalid ADD command", lineNumber);
+
+const amount = getValue(match[1], lineNumber);
+const name = match[2];
+
+if (!(name in variables)) error("Unknown variable: " + name, lineNumber);
+
+if (typeof variables[name] !== "number" || typeof amount !== "number") {
+error("ADD requires numbers", lineNumber);
+}
+
+variables[name] += amount;
+
+}
+
+else if (line.startsWith("SUBTRACT ")) {
+
+const match = line.match(/^SUBTRACT (.+) FROM ([a-zA-Z_]\w*)$/);
+
+if (!match) error("Invalid SUBTRACT command", lineNumber);
+
+const amount = getValue(match[1], lineNumber);
+const name = match[2];
+
+if (!(name in variables)) error("Unknown variable: " + name, lineNumber);
+
+if (typeof variables[name] !== "number" || typeof amount !== "number") {
+error("SUBTRACT requires numbers", lineNumber);
+}
+
+variables[name] -= amount;
+
+}
+
+else if (line.startsWith("MULTIPLY ")) {
+
+const match = line.match(/^MULTIPLY ([a-zA-Z_]\w*) BY (.+)$/);
+
+if (!match) error("Invalid MULTIPLY command", lineNumber);
+
+const name = match[1];
+const amount = getValue(match[2], lineNumber);
+
+if (!(name in variables)) error("Unknown variable: " + name, lineNumber);
+
+if (typeof variables[name] !== "number" || typeof amount !== "number") {
+error("MULTIPLY requires numbers", lineNumber);
+}
+
+variables[name] *= amount;
+
+}
+
+else if (line.startsWith("DIVIDE ")) {
+
+const match = line.match(/^DIVIDE ([a-zA-Z_]\w*) BY (.+)$/);
+
+if (!match) error("Invalid DIVIDE command", lineNumber);
+
+const name = match[1];
+const amount = getValue(match[2], lineNumber);
+
+if (!(name in variables)) error("Unknown variable: " + name, lineNumber);
+
+if (typeof variables[name] !== "number" || typeof amount !== "number") {
+error("DIVIDE requires numbers", lineNumber);
+}
+
+if (amount === 0) error("Cannot divide by zero", lineNumber);
+
+variables[name] /= amount;
+
+}
+
+else {
+error("Unknown command: " + line, lineNumber);
+}
+
+}
+
+}
+
+try {
+
+const commands = parseBlock();
+
+if (position < lines.length) {
+error("Unexpected " + lines[position].trim(), position);
+}
+
+execute(commands);
+
+document.getElementById("output").textContent =
+output.length ? output.join("\n") : "Program finished with no output.";
+
+document.getElementById("status").textContent = "Program finished successfully!";
+
+}
+
+catch (e) {
+
+document.getElementById("output").textContent = "SNAIL ERROR:\n" + e.message;
+document.getElementById("status").textContent = "Program failed.";
+
+}
+
+}
+
+// WEBSITE BUTTONS
+
+function clearOutput() {
+document.getElementById("output").textContent = "";
+document.getElementById("status").textContent = "Output cleared.";
+}
+
+function resetCode() {
+document.getElementById("code").value = 'PRINT "Hello World!"';
+document.getElementById("status").textContent = "Code reset.";
+}
+
+function loadExample() {
+
+const examples = {
+
+hello: `PRINT "Hello World!"
+PRINT "Welcome to Snail!"`,
+
+math: `SET score 10
+ADD 5 TO score
+MULTIPLY score BY 2
+PRINT score`,
+
+if: `SET coins 20
+
+IF coins GREATER 10
+PRINT "You win!"
+ELSE
+PRINT "Try again!"
+END`,
+
+loop: `REPEAT 5 TIMES
+PRINT "Hello!"
+END`,
+
+game: `SET coins 0
+
+REPEAT 10 TIMES
+ADD 1 TO coins
+END
+
+PRINT "Your coins:"
+PRINT coins
+
+IF coins GREATER 5
+PRINT "You won the game!"
+ELSE
+PRINT "You lost!"
+END`
+
+};
+
+const selected = document.getElementById("examples").value;
+
+if (examples[selected]) {
+document.getElementById("code").value = examples[selected];
+document.getElementById("status").textContent = "Example loaded.";
+}
+
+}
+
+</script>
+
+</body>
+</html>
